@@ -1,0 +1,2454 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>不動産立地 定量評価ツール v2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    /* =============================================
+       CSS VARIABLES & RESET
+    ============================================= */
+    :root {
+      --bg:        #f0f2f5;
+      --surface:   #ffffff;
+      --surface2:  #f8f9fb;
+      --border:    #e2e5ea;
+      --border2:   #d0d5dd;
+      --text:      #111827;
+      --text2:     #374151;
+      --muted:     #6b7280;
+      --muted2:    #9ca3af;
+
+      --accent:    #1d4ed8;
+      --accent-lt: #dbeafe;
+      --accent-dk: #1e3a8a;
+
+      --green:     #059669;
+      --green-lt:  #d1fae5;
+      --amber:     #d97706;
+      --amber-lt:  #fef3c7;
+      --red:       #dc2626;
+      --red-lt:    #fee2e2;
+      --purple:    #7c3aed;
+      --purple-lt: #ede9fe;
+
+      --radius-sm: 8px;
+      --radius:    14px;
+      --radius-lg: 20px;
+      --shadow-sm: 0 1px 3px rgba(0,0,0,.08);
+      --shadow:    0 4px 16px rgba(0,0,0,.08);
+      --shadow-lg: 0 8px 32px rgba(0,0,0,.1);
+
+      --font: 'Noto Sans JP', -apple-system, sans-serif;
+      --mono: 'DM Mono', ui-monospace, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      font-size: 15px;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    /* =============================================
+       LAYOUT
+    ============================================= */
+    .app-header {
+      background: var(--text);
+      color: #fff;
+      padding: 20px 20px 18px;
+    }
+    .app-header h1 {
+      margin: 0 0 4px;
+      font-size: clamp(18px, 4vw, 26px);
+      font-weight: 900;
+      letter-spacing: -0.03em;
+    }
+    .app-header p {
+      margin: 0;
+      font-size: 13px;
+      opacity: 0.6;
+      line-height: 1.5;
+    }
+    .header-inner { max-width: 900px; margin: 0 auto; }
+
+    .app-body {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 20px 16px 60px;
+    }
+
+    /* Sample buttons row */
+    .sample-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .sample-row button {
+      flex: 1;
+      min-width: 120px;
+      font-size: 13px;
+      padding: 9px 12px;
+    }
+
+    /* =============================================
+       CARD / SECTION
+    ============================================= */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 18px 12px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+    }
+    .card-head h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .card-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+    .card-toggle {
+      margin-left: auto;
+      font-size: 18px;
+      color: var(--muted);
+      transition: transform 0.2s;
+    }
+    .card-toggle.open { transform: rotate(180deg); }
+    .card-body {
+      padding: 16px 18px;
+    }
+    .card-body.collapsed { display: none; }
+
+    /* =============================================
+       FORM ELEMENTS
+    ============================================= */
+    .fg { margin-bottom: 14px; }
+    .fg label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text2);
+      margin-bottom: 5px;
+      letter-spacing: 0.01em;
+    }
+    .fg label .req { color: var(--red); margin-left: 2px; }
+    .fg label .opt { color: var(--muted2); font-weight: 400; margin-left: 4px; }
+    .fg .hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin: 4px 0 0;
+      line-height: 1.4;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      border: 1.5px solid var(--border2);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font: inherit;
+      font-size: 16px; /* prevent iOS zoom */
+      background: var(--surface);
+      color: var(--text);
+      min-height: 46px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(29,78,216,0.1);
+    }
+    select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      padding-right: 36px;
+    }
+    textarea { min-height: 72px; resize: vertical; }
+
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    @media (max-width: 560px) {
+      .grid2 { grid-template-columns: 1fr; gap: 8px; }
+      .grid3 { grid-template-columns: 1fr 1fr; gap: 8px; }
+    }
+    .full { grid-column: 1 / -1; }
+
+    /* Segmented toggle for yes/no */
+    .seg-group {
+      display: flex;
+      border: 1.5px solid var(--border2);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      min-height: 46px;
+    }
+    .seg-group input[type=radio] { display: none; }
+    .seg-group label {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 600;
+      margin: 0;
+      padding: 10px 8px;
+      cursor: pointer;
+      color: var(--muted);
+      transition: background 0.15s, color 0.15s;
+    }
+    .seg-group input:checked + label {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* Star/range display for 1-5 fields */
+    .star-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .star-row input[type=radio] { display: none; }
+    .star-item label {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 52px;
+      height: 52px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border2);
+      font-size: 22px;
+      cursor: pointer;
+      transition: all 0.15s;
+      margin: 0;
+    }
+    .star-item label .star-num { font-size: 11px; font-weight: 700; color: var(--muted); }
+    .star-item input:checked + label {
+      border-color: var(--accent);
+      background: var(--accent-lt);
+    }
+    .star-item input:checked + label .star-num { color: var(--accent); }
+    @media (max-width: 480px) {
+      .star-item label { width: 46px; height: 46px; font-size: 18px; }
+    }
+
+    /* =============================================
+       BUTTONS
+    ============================================= */
+    button {
+      border: none;
+      border-radius: 999px;
+      padding: 11px 18px;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 44px;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      font-size: 16px;
+      width: 100%;
+      min-height: 52px;
+      border-radius: var(--radius);
+      box-shadow: 0 4px 12px rgba(29,78,216,0.25);
+    }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-sample { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+    .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+    .btn-copy { background: var(--surface2); color: var(--accent); border: 1px solid var(--accent-lt); }
+
+    .eval-btn-row { margin: 18px 0 0; }
+    .bottom-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    /* =============================================
+       RESULT SECTION
+    ============================================= */
+    #resultSection { display: none; }
+
+    .result-hero {
+      background: var(--text);
+      border-radius: var(--radius-lg);
+      padding: 22px 20px;
+      color: #fff;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-lg);
+    }
+    .result-hero-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+    }
+    .grade-badge {
+      width: 88px;
+      height: 88px;
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255,255,255,0.12);
+      flex-shrink: 0;
+    }
+    .grade-letter { font-size: 42px; font-weight: 900; line-height: 1; letter-spacing: -0.04em; }
+    .grade-score { font-size: 13px; opacity: 0.7; margin-top: 3px; font-family: var(--mono); }
+    .result-headline { flex: 1; min-width: 0; }
+    .result-headline h3 {
+      margin: 0 0 6px;
+      font-size: clamp(15px,3.5vw,20px);
+      font-weight: 900;
+      line-height: 1.3;
+    }
+    .result-headline p {
+      margin: 0;
+      font-size: 13px;
+      opacity: 0.65;
+      line-height: 1.5;
+    }
+
+    .yield-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .yield-box {
+      background: rgba(255,255,255,0.08);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+    .yield-box .label { font-size: 11px; opacity: 0.6; margin-bottom: 4px; }
+    .yield-box .value { font-size: 22px; font-weight: 900; font-family: var(--mono); letter-spacing: -0.02em; }
+    .yield-box .sub { font-size: 12px; opacity: 0.5; margin-top: 2px; }
+    .yield-ok { color: #6ee7b7; }
+    .yield-ng { color: #fca5a5; }
+
+    /* Score breakdown */
+    .score-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+    .score-table th {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .score-table td { padding: 9px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .score-table tr:last-child td { border-bottom: none; }
+    .score-name { font-weight: 600; font-size: 13px; }
+    .score-weight { font-size: 11px; color: var(--muted); }
+    .score-pts { font-family: var(--mono); font-weight: 700; font-size: 14px; width: 55px; }
+    .score-bar-cell { min-width: 90px; }
+    .bar-track { height: 8px; background: var(--bg); border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width 0.5s ease; }
+    .bar-fill.high { background: var(--green); }
+    .bar-fill.mid  { background: var(--accent); }
+    .bar-fill.low  { background: var(--amber); }
+    .bar-fill.bad  { background: var(--red); }
+    .contrib-pt { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+    .penalty-row td { background: var(--red-lt); }
+
+    /* Target table */
+    .target-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .target-table td { padding: 9px 8px; border-bottom: 1px solid var(--border); }
+    .target-table tr:last-child td { border-bottom: none; }
+    .target-main { background: var(--accent-lt); }
+    .target-grade {
+      font-size: 20px;
+      font-weight: 900;
+      width: 32px;
+    }
+    .tg-s { color: #047857; }
+    .tg-a { color: var(--green); }
+    .tg-b { color: var(--accent); }
+    .tg-c { color: var(--amber); }
+    .tg-d { color: var(--red); }
+    .target-pts { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+    /* Tags */
+    .tag-grid { display: flex; flex-wrap: wrap; gap: 7px; }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .tag-pos { background: var(--green-lt); color: #065f46; }
+    .tag-neg { background: var(--red-lt); color: #991b1b; }
+    .tag-warn { background: var(--amber-lt); color: #92400e; }
+    .tag-info { background: var(--accent-lt); color: #1e40af; }
+
+    /* Comment box */
+    .comment-box {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--text2);
+    }
+    .comment-box p { margin: 0 0 10px; }
+    .comment-box p:last-child { margin: 0; }
+
+    /* Next steps */
+    .next-list { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text2); line-height: 1.7; }
+    .next-list li { margin-bottom: 4px; }
+
+    /* Warning notice */
+    .notice {
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      font-size: 13px;
+      margin-bottom: 10px;
+      line-height: 1.5;
+    }
+    .notice-warn { background: var(--amber-lt); color: #92400e; border-left: 3px solid var(--amber); }
+    .notice-info { background: var(--accent-lt); color: #1e40af; border-left: 3px solid var(--accent); }
+
+    /* Copy text */
+    .copy-area {
+      background: var(--surface2);
+      border: 1px dashed var(--border2);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 11px;
+      white-space: pre-wrap;
+      color: var(--muted);
+      margin-top: 10px;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    /* Section header within card */
+    .sec-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin: 18px 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sec-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* Validation error */
+    .field-error { border-color: var(--red) !important; }
+    .error-msg { color: var(--red); font-size: 11px; margin: 3px 0 0; }
+
+    .hidden { display: none !important; }
+
+    /* API Status */
+    .notice-loading {
+      background: var(--accent-lt);
+      color: #1e40af;
+      border-left: 3px solid var(--accent);
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.6} }
+    .notice-success {
+      background: var(--green-lt);
+      color: #065f46;
+      border-left: 3px solid var(--green);
+    }
+    .notice-error {
+      background: var(--red-lt);
+      color: #991b1b;
+      border-left: 3px solid var(--red);
+    }
+
+    /* Scroll to result */
+    .scroll-hint {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 8px;
+    }
+
+    /* Sticky eval button on mobile */
+    @media (max-width: 600px) {
+      .eval-sticky {
+        position: sticky;
+        bottom: 12px;
+        z-index: 10;
+      }
+      .btn-primary { box-shadow: 0 8px 24px rgba(29,78,216,0.3); }
+    }
+  </style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-inner">
+    <h1>📍 不動産立地 定量評価ツール</h1>
+    <p>物件タイプに応じて評価重みを自動変更。立地スコア・ターゲット別適性・必要利回り目線を算出します。</p>
+  </div>
+</header>
+
+<div class="app-body">
+
+  <!-- Sample buttons -->
+  <div class="sample-row">
+    <button class="btn-sample" onclick="applySample('single')">📦 単身向けサンプル</button>
+    <button class="btn-sample" onclick="applySample('family')">🏠 ファミリー向けサンプル</button>
+    <button class="btn-sample" onclick="applySample('risky')">⚠️ 高利回りリスクあり</button>
+    <button class="btn-ghost" onclick="resetForm()">↺ リセット</button>
+  </div>
+
+  <!-- ==================== CARD: 基本情報 ==================== -->
+  <div class="card">
+    <div class="card-head" onclick="toggleCard(this)">
+      <div class="card-icon" style="background:#dbeafe">🏢</div>
+      <h2>基本情報</h2>
+      <span class="card-toggle open">▾</span>
+    </div>
+    <div class="card-body">
+      <div class="grid2">
+        <div class="fg full">
+          <label>物件名<span class="opt">（任意）</span></label>
+          <input id="propertyName" type="text" placeholder="例：野方駅徒歩12分 小型アパート" />
+        </div>
+        <div class="fg full">
+          <label>住所<span class="opt">（任意）</span></label>
+          <div style="display:flex;gap:8px;align-items:stretch">
+            <input id="address" type="text" placeholder="例：東京都中野区野方3丁目" style="flex:1" />
+            <button type="button" onclick="autoFetchFromAddress()"
+              style="flex-shrink:0;border-radius:var(--radius-sm);padding:0 14px;background:var(--accent);color:#fff;font-size:13px;font-weight:700;min-height:46px;border:none;cursor:pointer;white-space:nowrap">
+              📡 自動取得
+            </button>
+          </div>
+          <p class="hint">住所を入力して「自動取得」→ 周辺施設距離・ハザードリスクを自動入力します（国土地理院・OSM・国交省ハザードAPI使用）</p>
+        </div>
+        <div id="apiStatus" class="notice notice-info" style="display:none;grid-column:1/-1"></div>
+        <div class="fg">
+          <label>最寄駅<span class="opt">（任意）</span></label>
+          <input id="station" type="text" placeholder="例：野方" />
+        </div>
+        <div class="fg">
+          <label>沿線<span class="opt">（任意）</span></label>
+          <input id="line" type="text" placeholder="例：西武新宿線" />
+        </div>
+        <div class="fg">
+          <label>物件タイプ<span class="req">*</span></label>
+          <select id="propertyType" onchange="onPropertyTypeChange()">
+            <option value="single">単身向け 1R/1K</option>
+            <option value="dinks">DINKS・1LDK</option>
+            <option value="family">ファミリー向け 2LDK以上</option>
+            <option value="sharehouse">シェアハウス</option>
+            <option value="detached">戸建賃貸</option>
+            <option value="mixed_apartment" selected>小型レジ・一棟アパート混合</option>
+          </select>
+          <p class="hint">ここで評価重みが自動で切り替わります</p>
+        </div>
+        <div class="fg">
+          <label>主な部屋タイプ<span class="req">*</span></label>
+          <select id="roomType" onchange="checkRoomTypeConsistency()">
+            <option value="1R">1R</option>
+            <option value="1K" selected>1K</option>
+            <option value="1DK">1DK</option>
+            <option value="1LDK">1LDK</option>
+            <option value="2K">2K</option>
+            <option value="2DK">2DK</option>
+            <option value="2LDK">2LDK</option>
+            <option value="3LDK+">3LDK以上</option>
+            <option value="detached">戸建</option>
+            <option value="sharehouse">シェアハウス個室</option>
+            <option value="mixed">混合</option>
+          </select>
+          <div id="roomTypeWarn" class="hint hidden" style="color:var(--amber)"></div>
+        </div>
+        <div class="fg">
+          <label>築年数</label>
+          <input id="age" type="text" inputmode="numeric" value="20" />
+        </div>
+        <div class="fg">
+          <label>戸数</label>
+          <input id="units" type="text" inputmode="numeric" value="8" />
+        </div>
+        <div class="fg">
+          <label>土地面積（㎡）</label>
+          <input id="landArea" type="text" inputmode="decimal" value="" placeholder="例：120.5" />
+        </div>
+        <div class="fg">
+          <label>建物面積（㎡）</label>
+          <input id="buildArea" type="text" inputmode="decimal" value="" placeholder="例：180.0" />
+        </div>
+        <div class="fg">
+          <label>価格（万円）</label>
+          <input id="price" type="text" inputmode="decimal" value="4200" />
+        </div>
+        <div class="fg">
+          <label>表面利回り（%）<span class="req">*</span></label>
+          <input id="grossYield" type="text" inputmode="decimal" value="7.0" />
+        </div>
+        <div class="fg full">
+          <label>想定満室年収（万円）</label>
+          <input id="annualRent" type="text" inputmode="decimal" value="294" />
+          <p class="hint">入力すると価格から利回りを自動計算します</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CARD: 交通・駅 ==================== -->
+  <div class="card">
+    <div class="card-head" onclick="toggleCard(this)">
+      <div class="card-icon" style="background:#d1fae5">🚉</div>
+      <h2>交通・駅アクセス</h2>
+      <span class="card-toggle open">▾</span>
+    </div>
+    <div class="card-body">
+      <div class="grid2">
+        <div class="fg">
+          <label>駅徒歩（分）<span class="req">*</span></label>
+          <input id="walkMin" type="text" inputmode="decimal" value="12" />
+        </div>
+        <div class="fg">
+          <label>主要駅までの所要時間（分）<span class="req">*</span></label>
+          <input id="accessMin" type="text" inputmode="numeric" value="25" />
+        </div>
+        <div class="fg">
+          <label>乗換回数</label>
+          <input id="transfers" type="text" inputmode="numeric" value="1" />
+        </div>
+      </div>
+
+      <div class="sec-title">駅・沿線力</div>
+      <div class="fg">
+        <label>駅・沿線力（1〜5）<span class="req">*</span></label>
+        <div class="star-row" id="stationPowerGroup">
+          <div class="star-item"><input type="radio" name="stationPower" id="sp1" value="1"><label for="sp1">😐<span class="star-num">1</span></label></div>
+          <div class="star-item"><input type="radio" name="stationPower" id="sp2" value="2"><label for="sp2">🙂<span class="star-num">2</span></label></div>
+          <div class="star-item"><input type="radio" name="stationPower" id="sp3" value="3" checked><label for="sp3">😊<span class="star-num">3</span></label></div>
+          <div class="star-item"><input type="radio" name="stationPower" id="sp4" value="4"><label for="sp4">🔥<span class="star-num">4</span></label></div>
+          <div class="star-item"><input type="radio" name="stationPower" id="sp5" value="5"><label for="sp5">⚡<span class="star-num">5</span></label></div>
+        </div>
+        <p class="hint">1:弱い・知名度低 / 3:生活駅として成立 / 5:ターミナル・急行停車</p>
+      </div>
+
+      <div class="grid3" style="margin-top:12px">
+        <div class="fg">
+          <label>複数路線利用可</label>
+          <div class="seg-group">
+            <input type="radio" name="multiLine" id="ml_yes" value="yes"><label for="ml_yes">あり</label>
+            <input type="radio" name="multiLine" id="ml_no" value="no" checked><label for="ml_no">なし</label>
+          </div>
+        </div>
+        <div class="fg">
+          <label>急行・快速停車</label>
+          <div class="seg-group">
+            <input type="radio" name="express" id="ex_yes" value="yes"><label for="ex_yes">あり</label>
+            <input type="radio" name="express" id="ex_no" value="no" checked><label for="ex_no">なし</label>
+          </div>
+        </div>
+        <div class="fg">
+          <label>バス便物件</label>
+          <div class="seg-group">
+            <input type="radio" name="busFeed" id="bf_yes" value="yes"><label for="bf_yes">あり</label>
+            <input type="radio" name="busFeed" id="bf_no" value="no" checked><label for="bf_no">なし</label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CARD: 生活利便性 ==================== -->
+  <div class="card">
+    <div class="card-head" onclick="toggleCard(this)">
+      <div class="card-icon" style="background:#fef3c7">🛒</div>
+      <h2>生活利便性</h2>
+      <span class="card-toggle open">▾</span>
+    </div>
+    <div class="card-body">
+      <div class="grid2">
+        <div class="fg">
+          <label>スーパー 徒歩（分）</label>
+          <input id="superMin" type="text" inputmode="numeric" value="8" />
+        </div>
+        <div class="fg">
+          <label>コンビニ 徒歩（分）</label>
+          <input id="conveniMin" type="text" inputmode="numeric" value="3" />
+        </div>
+        <div class="fg">
+          <label>ドラッグストア 徒歩（分）</label>
+          <input id="drugMin" type="text" inputmode="numeric" value="10" />
+        </div>
+        <div class="fg">
+          <label>病院・クリニック 徒歩（分）</label>
+          <input id="hospitalMin" type="text" inputmode="numeric" value="10" />
+        </div>
+        <div class="fg">
+          <label>公園 徒歩（分）</label>
+          <input id="parkMin" type="text" inputmode="numeric" value="8" />
+        </div>
+        <div class="fg">
+          <label>小学校 徒歩（分）</label>
+          <input id="schoolMin" type="text" inputmode="numeric" value="10" />
+        </div>
+      </div>
+
+      <div class="sec-title">需要源・設備</div>
+      <div class="grid3">
+        <div class="fg">
+          <label>学生需要源（大学等）</label>
+          <div class="seg-group">
+            <input type="radio" name="studentDemand" id="sd_yes" value="yes"><label for="sd_yes">あり</label>
+            <input type="radio" name="studentDemand" id="sd_no" value="no" checked><label for="sd_no">なし</label>
+          </div>
+        </div>
+        <div class="fg">
+          <label>雇用需要源（工場・オフィス等）</label>
+          <div class="seg-group">
+            <input type="radio" name="employDemand" id="ed_yes" value="yes"><label for="ed_yes">あり</label>
+            <input type="radio" name="employDemand" id="ed_no" value="no" checked><label for="ed_no">なし</label>
+          </div>
+        </div>
+        <div class="fg">
+          <label>駐車場あり</label>
+          <div class="seg-group">
+            <input type="radio" name="parking" id="pk_yes" value="yes"><label for="pk_yes">あり</label>
+            <input type="radio" name="parking" id="pk_no" value="no" checked><label for="pk_no">なし</label>
+          </div>
+        </div>
+        <div class="fg">
+          <label>坂道・高低差が強い</label>
+          <div class="seg-group">
+            <input type="radio" name="slopey" id="sl_yes" value="yes"><label for="sl_yes">あり</label>
+            <input type="radio" name="slopey" id="sl_no" value="no" checked><label for="sl_no">なし</label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CARD: リスク ==================== -->
+  <div class="card">
+    <div class="card-head" onclick="toggleCard(this)">
+      <div class="card-icon" style="background:#fee2e2">⚠️</div>
+      <h2>リスク評価</h2>
+      <span class="card-toggle open">▾</span>
+    </div>
+    <div class="card-body">
+      <div class="grid2">
+        <div class="fg">
+          <label>洪水浸水リスク</label>
+          <select id="floodRisk">
+            <option value="none" selected>なし / 未確認</option>
+            <option value="low">低（浸水深0.5m未満）</option>
+            <option value="mid">中（浸水深0.5〜3m）</option>
+            <option value="high">高（浸水深3m以上）</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label>土砂災害リスク</label>
+          <div class="seg-group">
+            <input type="radio" name="landslide" id="ls_yes" value="yes"><label for="ls_yes">あり</label>
+            <input type="radio" name="landslide" id="ls_no" value="no" checked><label for="ls_no">なし</label>
+          </div>
+          <p class="hint">土砂災害警戒区域等</p>
+        </div>
+      </div>
+
+      <div class="sec-title">リスク強度（1〜5）</div>
+      <div class="grid2">
+        <div class="fg">
+          <label>供給過多リスク（1=低 / 5=高）<span class="req">*</span></label>
+          <div class="star-row" id="supplyRiskGroup">
+            <div class="star-item"><input type="radio" name="supplyRisk" id="sr1" value="1"><label for="sr1">😌<span class="star-num">1</span></label></div>
+            <div class="star-item"><input type="radio" name="supplyRisk" id="sr2" value="2" checked><label for="sr2">🙂<span class="star-num">2</span></label></div>
+            <div class="star-item"><input type="radio" name="supplyRisk" id="sr3" value="3"><label for="sr3">😟<span class="star-num">3</span></label></div>
+            <div class="star-item"><input type="radio" name="supplyRisk" id="sr4" value="4"><label for="sr4">😰<span class="star-num">4</span></label></div>
+            <div class="star-item"><input type="radio" name="supplyRisk" id="sr5" value="5"><label for="sr5">💀<span class="star-num">5</span></label></div>
+          </div>
+        </div>
+        <div class="fg">
+          <label>夜間の治安・暗さリスク（1=良好 / 5=懸念）</label>
+          <div class="star-row" id="securityRiskGroup">
+            <div class="star-item"><input type="radio" name="securityRisk" id="sec1" value="1" checked><label for="sec1">😌<span class="star-num">1</span></label></div>
+            <div class="star-item"><input type="radio" name="securityRisk" id="sec2" value="2"><label for="sec2">🙂<span class="star-num">2</span></label></div>
+            <div class="star-item"><input type="radio" name="securityRisk" id="sec3" value="3"><label for="sec3">😟<span class="star-num">3</span></label></div>
+            <div class="star-item"><input type="radio" name="securityRisk" id="sec4" value="4"><label for="sec4">😰<span class="star-num">4</span></label></div>
+            <div class="star-item"><input type="radio" name="securityRisk" id="sec5" value="5"><label for="sec5">💀<span class="star-num">5</span></label></div>
+          </div>
+        </div>
+        <div class="fg full">
+          <label>空室リスク感（1=低 / 5=高）<span class="req">*</span></label>
+          <div class="star-row" id="vacancyRiskGroup">
+            <div class="star-item"><input type="radio" name="vacancyRisk" id="vr1" value="1"><label for="vr1">😌<span class="star-num">1</span></label></div>
+            <div class="star-item"><input type="radio" name="vacancyRisk" id="vr2" value="2" checked><label for="vr2">🙂<span class="star-num">2</span></label></div>
+            <div class="star-item"><input type="radio" name="vacancyRisk" id="vr3" value="3"><label for="vr3">😟<span class="star-num">3</span></label></div>
+            <div class="star-item"><input type="radio" name="vacancyRisk" id="vr4" value="4"><label for="vr4">😰<span class="star-num">4</span></label></div>
+            <div class="star-item"><input type="radio" name="vacancyRisk" id="vr5" value="5"><label for="vr5">💀<span class="star-num">5</span></label></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== EVAL BUTTON ==================== -->
+  <div class="eval-btn-row eval-sticky">
+    <button class="btn-primary" onclick="runEval()">🔍 この物件を評価する</button>
+    <div id="validationError" class="hidden" style="margin-top:8px"></div>
+  </div>
+
+  <!-- ==================== RESULT SECTION ==================== -->
+  <div id="resultSection">
+    <div class="result-hero" id="resultHero">
+      <div class="result-hero-top">
+        <div class="grade-badge" id="gradeBadge">
+          <div class="grade-letter" id="gradeLetter">-</div>
+          <div class="grade-score" id="gradeScore">0/100</div>
+        </div>
+        <div class="result-headline">
+          <h3 id="resultHeadline">評価中...</h3>
+          <p id="resultSubline"></p>
+        </div>
+      </div>
+      <div class="yield-row">
+        <div class="yield-box">
+          <div class="label">現在 表面利回り</div>
+          <div class="value" id="currentYieldDisplay">-</div>
+          <div class="sub">入力値</div>
+        </div>
+        <div class="yield-box">
+          <div class="label">必要利回り目線</div>
+          <div class="value" id="requiredYieldDisplay">-</div>
+          <div class="sub" id="yieldJudge">-</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Score breakdown -->
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)">
+        <div class="card-icon" style="background:#ede9fe">📊</div>
+        <h2>スコア内訳</h2>
+        <span class="card-toggle open">▾</span>
+      </div>
+      <div class="card-body">
+        <div id="weightSummary" class="notice notice-info" style="margin-bottom:12px"></div>
+        <table class="score-table">
+          <thead>
+            <tr>
+              <th>評価項目</th>
+              <th>スコア</th>
+              <th>バー</th>
+              <th>貢献度</th>
+            </tr>
+          </thead>
+          <tbody id="scoreTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Target fit -->
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)">
+        <div class="card-icon" style="background:#fef3c7">🎯</div>
+        <h2>ターゲット別適性</h2>
+        <span class="card-toggle open">▾</span>
+      </div>
+      <div class="card-body">
+        <table class="target-table" id="targetTable">
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Strengths / weaknesses -->
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)">
+        <div class="card-icon" style="background:#d1fae5">🏷️</div>
+        <h2>強み・弱みタグ</h2>
+        <span class="card-toggle open">▾</span>
+      </div>
+      <div class="card-body">
+        <div class="sec-title">強み</div>
+        <div class="tag-grid" id="strengthTags"></div>
+        <div class="sec-title" style="margin-top:14px">弱み・注意</div>
+        <div class="tag-grid" id="weaknessTags"></div>
+      </div>
+    </div>
+
+    <!-- Comment -->
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)">
+        <div class="card-icon" style="background:#dbeafe">💬</div>
+        <h2>投資判断コメント</h2>
+        <span class="card-toggle open">▾</span>
+      </div>
+      <div class="card-body">
+        <div id="commentBox" class="comment-box"></div>
+        <div class="sec-title" style="margin-top:16px">次に確認すべき事項</div>
+        <ul class="next-list" id="nextStepsList"></ul>
+      </div>
+    </div>
+
+    <!-- Copy -->
+    <div class="card">
+      <div class="card-head" onclick="toggleCard(this)">
+        <div class="card-icon" style="background:#f3f4f6">📋</div>
+        <h2>結果コピー</h2>
+        <span class="card-toggle open">▾</span>
+      </div>
+      <div class="card-body">
+        <div class="bottom-actions">
+          <button class="btn-copy" onclick="copyResultText()">📋 テキストをコピー</button>
+        </div>
+        <pre class="copy-area" id="copyTextArea"></pre>
+      </div>
+    </div>
+  </div><!-- /resultSection -->
+
+</div><!-- /app-body -->
+
+<script>
+/* ==========================================================
+   API INTEGRATION
+   ----------------------------------------------------------
+   ■ 実装済み（APIキー不要・CORS対応）
+     1. 国土地理院 住所ジオコーダー   → fetchLocationByAddress()
+     2. Overpass API (OSM)            → fetchOsmFacilities()
+     3. 国交省 ハザードマップポータル → fetchHazardData()
+
+   ■ 未実装（将来拡張用フック）
+     4. 国交省 不動産情報ライブラリ   → fetchMlitRealEstateData()
+        https://www.reinfolib.mlit.go.jp/
+        → 地価公示, 用途地域, 不動産取引価格
+     5. e-Stat API                    → APIキー取得後に実装
+        https://www.e-stat.go.jp/api/
+        → 単身世帯比率, 年齢構成, 人口推計
+     6. 駅すぱあと / HeartRails        → fetchNearestStations()
+        https://express.heartrails.com/api/json?method=getStations&x=...
+        → 最寄駅名・乗換情報・所要時間
+     7. Google Places API             → fetchGooglePlacesFacilities()
+        → APIキー取得後に差し替え可
+========================================================== */
+
+/* ----------------------------------------------------------
+   1. 国土地理院 住所ジオコーダー
+   エンドポイント: https://msearch.gsi.go.jp/address-search/AddressSearch
+   CORS: 対応済み / APIキー: 不要
+   戻り値: { lat, lng, title } | null
+---------------------------------------------------------- */
+async function fetchLocationByAddress(address) {
+  if (!address) return null;
+  try {
+    const url = `https://msearch.gsi.go.jp/address-search/AddressSearch?q=${encodeURIComponent(address)}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`GSI ${res.status}`);
+    const data = await res.json();
+    if (!data || !data[0]) return null;
+    const [lng, lat] = data[0].geometry.coordinates;
+    return { lat, lng, title: data[0].properties?.title || address };
+  } catch(e) {
+    console.warn('[API] fetchLocationByAddress failed:', e.message);
+    return null;
+  }
+}
+
+/* ----------------------------------------------------------
+   2. HeartRails Express API（最寄駅検索）
+   エンドポイント: https://express.heartrails.com/api/json
+   CORS: 対応済み / APIキー: 不要
+   戻り値: [{ name, line, distance, x, y }] | null
+---------------------------------------------------------- */
+async function fetchNearestStations(lat, lng) {
+  try {
+    const url = `https://express.heartrails.com/api/json?method=getStations&x=${lng}&y=${lat}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HeartRails ${res.status}`);
+    const data = await res.json();
+    const stations = data?.response?.station;
+    if (!stations || !stations.length) return null;
+    return stations.slice(0, 5).map(s => ({
+      name: s.name,
+      line: s.line,
+      distance: parseInt(s.distance) || 0, // メートル
+      walkMin: Math.ceil((parseInt(s.distance) || 0) / 80), // 80m/分換算
+      x: parseFloat(s.x),
+      y: parseFloat(s.y),
+    }));
+  } catch(e) {
+    console.warn('[API] fetchNearestStations failed:', e.message);
+    return null;
+  }
+}
+
+/* ----------------------------------------------------------
+   3. 国交省 ハザードマップポータル API
+   洪水リスク: https://disaportaldata.gsi.go.jp/rasiter/...
+   土砂災害: https://disaportaldata.gsi.go.jp/rasiter/...
+   実装: タイル画像の色を読み取る方式（標準的な手法）
+   ※ 直接RGBを取得するため、同一オリジン制限なし
+   戻り値: { flood: 'none'|'low'|'mid'|'high', landslide: bool }
+---------------------------------------------------------- */
+async function fetchHazardData(lat, lng) {
+  try {
+    // 洪水浸水想定区域 (想定最大規模)
+    // ズームレベル12のタイル座標に変換
+    const zoom = 14;
+    const [tx, ty] = latLngToTile(lat, lng, zoom);
+    const px = Math.floor((lng / 360 + 0.5) * Math.pow(2, zoom) * 256) % 256;
+    const py = (() => {
+      const sinLat = Math.sin(lat * Math.PI / 180);
+      const n = Math.pow(2, zoom);
+      return Math.floor((0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * n * 256) % 256;
+    })();
+
+    // 洪水タイル (国交省ハザードマップポータル 洪水浸水想定区域)
+    const floodUrl = `https://disaportaldata.gsi.go.jp/rasiter/suibou/fl_l2_shinsuishin_data/${zoom}/${tx}/${ty}.png`;
+    // 土砂災害タイル
+    const landUrl  = `https://disaportaldata.gsi.go.jp/rasiter/dosekiryu/dosekiryu_data/${zoom}/${tx}/${ty}.png`;
+
+    const [floodColor, landColor] = await Promise.all([
+      readTilePixelColor(floodUrl, px, py),
+      readTilePixelColor(landUrl, px, py),
+    ]);
+
+    const flood = classifyFloodColor(floodColor);
+    const landslide = landColor ? landColor.a > 30 : false;
+
+    return { flood, landslide };
+  } catch(e) {
+    console.warn('[API] fetchHazardData failed:', e.message);
+    return null;
+  }
+}
+
+function latLngToTile(lat, lng, zoom) {
+  const n = Math.pow(2, zoom);
+  const tx = Math.floor((lng + 180) / 360 * n);
+  const latRad = lat * Math.PI / 180;
+  const ty = Math.floor((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n);
+  return [tx, ty];
+}
+
+function latLngToPixelInTile(lat, lng, zoom) {
+  const n = Math.pow(2, zoom);
+  const totalPx = (lng + 180) / 360 * n * 256;
+  const px = Math.floor(totalPx % 256);
+  const sinLat = Math.sin(lat * Math.PI / 180);
+  const totalPy = (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * n * 256;
+  const py = Math.floor(totalPy % 256);
+  return [px, py];
+}
+
+async function readTilePixelColor(tileUrl, px, py) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256; canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(px, py, 1, 1).data;
+      resolve({ r: d[0], g: d[1], b: d[2], a: d[3] });
+    };
+    img.onerror = () => resolve(null);
+    img.src = tileUrl;
+  });
+}
+
+function classifyFloodColor(c) {
+  if (!c || c.a < 30) return 'none';
+  // 国交省洪水タイルの色分け:
+  // 薄黄〜薄橙 (0.5m未満) → low
+  // 橙〜濃橙 (0.5〜3m)   → mid
+  // 赤〜濃赤 (3m以上)    → high
+  if (c.r > 200 && c.g < 80) return 'high';
+  if (c.r > 180 && c.g < 160) return 'mid';
+  return 'low';
+}
+
+/* ----------------------------------------------------------
+   4. Overpass API (OpenStreetMap) 周辺施設距離取得
+   エンドポイント: https://overpass-api.de/api/interpreter
+   CORS: 対応済み / APIキー: 不要
+   戻り値: { superMin, conveniMin, drugMin, hospitalMin, parkMin, schoolMin }
+---------------------------------------------------------- */
+async function fetchOsmFacilities(lat, lng) {
+  // 距離計算（ハバーシン公式）
+  const distKm = (la1, lo1, la2, lo2) => {
+    const R = 6371, dLat = (la2-la1)*Math.PI/180, dLon = (lo2-lo1)*Math.PI/180;
+    const a = Math.sin(dLat/2)**2 + Math.cos(la1*Math.PI/180)*Math.cos(la2*Math.PI/180)*Math.sin(dLon/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  };
+  const toMin = km => Math.max(1, Math.round(km * 1000 / 80)); // 80m/分
+
+  // Overpass QL クエリ（半径1500m以内の主要施設）
+  const r = 1500;
+  const query = `
+[out:json][timeout:20];
+(
+  node["shop"="supermarket"](around:${r},${lat},${lng});
+  way["shop"="supermarket"](around:${r},${lat},${lng});
+  node["shop"="convenience"](around:${r},${lat},${lng});
+  node["shop"="chemist"](around:${r},${lat},${lng});
+  node["shop"="pharmacy"](around:${r},${lat},${lng});
+  node["amenity"="hospital"](around:${r},${lat},${lng});
+  node["amenity"="clinic"](around:${r},${lat},${lng});
+  node["amenity"="doctors"](around:${r},${lat},${lng});
+  node["leisure"="park"](around:${r},${lat},${lng});
+  way["leisure"="park"](around:${r},${lat},${lng});
+  node["amenity"="school"](around:${r},${lat},${lng});
+  way["amenity"="school"](around:${r},${lat},${lng});
+);
+out center;`;
+
+  try {
+    const res = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      body: query,
+    });
+    if (!res.ok) throw new Error(`Overpass ${res.status}`);
+    const data = await res.json();
+    const elements = data.elements || [];
+
+    // ノードまたはway centerの座標を取得
+    const getCoord = e => e.type === 'way' ? [e.center.lat, e.center.lon] : [e.lat, e.lon];
+
+    // タグで分類して最近隣距離を計算
+    const near = (tags) => {
+      const hits = elements.filter(e => {
+        const t = e.tags || {};
+        return tags.some(([k,v]) => v === '*' ? t[k] : t[k] === v);
+      });
+      if (!hits.length) return 30; // 見つからない場合はデフォルト
+      const dists = hits.map(e => { const [la,lo] = getCoord(e); return distKm(lat,lng,la,lo); });
+      return toMin(Math.min(...dists));
+    };
+
+    return {
+      superMin:    near([['shop','supermarket']]),
+      conveniMin:  near([['shop','convenience']]),
+      drugMin:     near([['shop','chemist'],['shop','pharmacy']]),
+      hospitalMin: near([['amenity','hospital'],['amenity','clinic'],['amenity','doctors']]),
+      parkMin:     near([['leisure','park']]),
+      schoolMin:   near([['amenity','school']]),
+      _source: 'osm',
+    };
+  } catch(e) {
+    console.warn('[API] fetchOsmFacilities failed:', e.message);
+    return null;
+  }
+}
+
+/* ----------------------------------------------------------
+   5. 国交省 不動産情報ライブラリ API（未実装フック）
+   取得可能情報: 地価, 用途地域, 不動産取引価格, 将来推計人口
+   URL: https://www.reinfolib.mlit.go.jp/
+   ※ 2024年から一般公開、認証不要の範囲あり
+---------------------------------------------------------- */
+async function fetchMlitRealEstateData(lat, lng) {
+  // TODO: 実装例
+  // const url = `https://www.reinfolib.mlit.go.jp/ex-api/external/XIT001?response_format=geojson&...`;
+  console.log('[API-HOOK] fetchMlitRealEstateData (未実装):', lat, lng);
+  return null;
+}
+
+/* ----------------------------------------------------------
+   6. Google Places API（未実装フック - APIキー必要）
+   GOOGLE_PLACES_API_KEY を設定すれば有効化可能
+---------------------------------------------------------- */
+const GOOGLE_PLACES_API_KEY = ''; // ← ここにAPIキーを入力
+
+async function fetchGooglePlacesFacilities(lat, lng) {
+  if (!GOOGLE_PLACES_API_KEY) {
+    console.log('[API-HOOK] Google Places: APIキー未設定');
+    return null;
+  }
+  // TODO: APIキー設定後に実装
+  // const url = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=1000&type=supermarket&key=${GOOGLE_PLACES_API_KEY}`;
+  return null;
+}
+
+/* ----------------------------------------------------------
+   住所から全自動取得するラッパー関数
+   「住所から自動取得」ボタンから呼ばれる
+---------------------------------------------------------- */
+async function autoFetchFromAddress() {
+  const address = el('address').value.trim();
+  const stationInput = el('station').value.trim();
+
+  if (!address && !stationInput) {
+    showApiStatus('住所または最寄駅名を入力してください', 'warn');
+    return;
+  }
+
+  showApiStatus('🔍 位置情報を取得中...', 'loading');
+
+  // Step1: ジオコーディング
+  const queryText = address || stationInput + '駅';
+  const loc = await fetchLocationByAddress(queryText);
+  if (!loc) {
+    showApiStatus('❌ 住所の位置情報が取得できませんでした。住所を詳しく入力してください。', 'error');
+    return;
+  }
+
+  const { lat, lng } = loc;
+  showApiStatus(`📍 位置特定: ${loc.title} (${lat.toFixed(5)}, ${lng.toFixed(5)})　施設・ハザード情報を取得中...`, 'loading');
+
+  // Step2〜4: 並列取得
+  const [stations, facilities, hazard] = await Promise.all([
+    fetchNearestStations(lat, lng),
+    fetchOsmFacilities(lat, lng),
+    fetchHazardData(lat, lng),
+  ]);
+
+  let filled = [];
+
+  // 最寄駅の自動入力
+  if (stations && stations.length > 0) {
+    const nearest = stations[0];
+    if (!el('station').value) {
+      el('station').value = nearest.name;
+      el('line').value = nearest.line || '';
+    }
+    el('walkMin').value = nearest.walkMin || el('walkMin').value;
+    filled.push(`駅徒歩 ${nearest.walkMin}分（${nearest.name}駅）`);
+  }
+
+  // 施設距離の自動入力
+  if (facilities) {
+    el('superMin').value    = facilities.superMin;
+    el('conveniMin').value  = facilities.conveniMin;
+    el('drugMin').value     = facilities.drugMin;
+    el('hospitalMin').value = facilities.hospitalMin;
+    el('parkMin').value     = facilities.parkMin;
+    el('schoolMin').value   = facilities.schoolMin;
+    filled.push(`施設距離（OSM取得：スーパー${facilities.superMin}分, コンビニ${facilities.conveniMin}分）`);
+  }
+
+  // ハザードリスクの自動入力
+  if (hazard) {
+    if (hazard.flood && hazard.flood !== 'none') {
+      el('floodRisk').value = hazard.flood;
+      filled.push(`洪水リスク: ${hazard.flood}`);
+    }
+    if (hazard.landslide) {
+      document.querySelector('input[name="landslide"][value="yes"]').checked = true;
+      filled.push('土砂災害リスク: あり');
+    }
+  }
+
+  if (filled.length > 0) {
+    showApiStatus(`✅ 自動入力完了:\n・${filled.join('\n・')}`, 'success');
+  } else {
+    showApiStatus('⚠️ 位置情報は取得できましたが、周辺施設データが見つかりませんでした。手動で入力してください。', 'warn');
+  }
+}
+
+function showApiStatus(msg, type) {
+  const div = el('apiStatus');
+  div.style.display = '';
+  div.className = 'notice notice-' + (type || 'info');
+  div.style.whiteSpace = 'pre-wrap';
+  div.textContent = msg;
+  if (type === 'success') {
+    setTimeout(() => { div.style.display = 'none'; }, 8000);
+  }
+}
+
+/* ==========================================================
+   WEIGHT DEFINITIONS
+   ----------------------------------------------------------
+   物件タイプごとの評価重み。合計 = 100。
+   ここを変更するだけで全評価が変わります。
+   キー: access / station / walk / convenience / residential /
+         demand / typeFit / yield
+========================================================== */
+const WEIGHTS = {
+  single: {
+    name: '単身向け 1R/1K',
+    access:       20,
+    station:      15,
+    walk:         20,
+    convenience:  15,
+    residential:   5,
+    demand:       10,
+    typeFit:       5,
+    yield:        10,
+    // リスク減点の追加係数（単身は駅徒歩に厳しい）
+    walkPenaltyMult: 1.3,
+  },
+  dinks: {
+    name: 'DINKS・1LDK',
+    access:       18,
+    station:      14,
+    walk:         15,
+    convenience:  18,
+    residential:  12,
+    demand:        8,
+    typeFit:       5,
+    yield:        10,
+    walkPenaltyMult: 1.0,
+  },
+  family: {
+    name: 'ファミリー向け 2LDK以上',
+    access:       10,
+    station:      10,
+    walk:          8,
+    convenience:  20,
+    residential:  20,
+    demand:       10,
+    typeFit:      10,
+    yield:        12,
+    walkPenaltyMult: 0.6,
+  },
+  sharehouse: {
+    name: 'シェアハウス',
+    access:       20,
+    station:      12,
+    walk:         12,
+    convenience:  15,
+    residential:   5,
+    demand:       18,
+    typeFit:       8,
+    yield:        10,
+    walkPenaltyMult: 1.1,
+  },
+  detached: {
+    name: '戸建賃貸',
+    access:        8,
+    station:       8,
+    walk:          6,
+    convenience:  18,
+    residential:  22,
+    demand:       10,
+    typeFit:      12,
+    yield:        16,
+    walkPenaltyMult: 0.5,
+  },
+  mixed_apartment: {
+    name: '小型レジ・一棟アパート混合',
+    access:       15,
+    station:      12,
+    walk:         13,
+    convenience:  15,
+    residential:  12,
+    demand:       12,
+    typeFit:       8,
+    yield:        13,
+    walkPenaltyMult: 0.9,
+  }
+};
+
+/* 部屋タイプ整合性チェックマップ */
+const ROOM_TYPE_COMPAT = {
+  single:         { ok: ['1R','1K','1DK'],                 warn: ['2LDK','3LDK+','detached'] },
+  dinks:          { ok: ['1LDK','2K','2DK','2LDK'],        warn: ['1R','3LDK+','detached','sharehouse'] },
+  family:         { ok: ['2LDK','3LDK+','detached'],       warn: ['1R','1K','1DK','sharehouse'] },
+  sharehouse:     { ok: ['sharehouse','mixed'],             warn: ['1R','1K','1DK','1LDK','2LDK','3LDK+','detached'] },
+  detached:       { ok: ['detached','3LDK+'],              warn: ['1R','1K','sharehouse'] },
+  mixed_apartment:{ ok: ['mixed','1K','1DK','1LDK','2DK'], warn: [] },
+};
+
+/* ランクテーブル */
+const RANKS = [
+  { min: 90, rank: 'S',  color: '#047857', badge: '#065f46' },
+  { min: 80, rank: 'A',  color: '#059669', badge: '#047857' },
+  { min: 70, rank: 'B+', color: '#2563eb', badge: '#1d4ed8' },
+  { min: 60, rank: 'B',  color: '#3b82f6', badge: '#2563eb' },
+  { min: 50, rank: 'C',  color: '#d97706', badge: '#b45309' },
+  { min: 40, rank: 'D',  color: '#dc2626', badge: '#b91c1c' },
+  { min:  0, rank: 'E',  color: '#7f1d1d', badge: '#6b1212' },
+];
+
+/* 必要利回り目線（ランク別基準）*/
+const YIELD_BASE = { S:5.0, A:5.8, 'B+':6.5, B:7.2, C:8.0, D:9.0, E:10.5 };
+
+/* ==========================================================
+   HELPER FUNCTIONS
+========================================================== */
+const el = id => document.getElementById(id);
+const clamp = (v, mn, mx) => Math.max(mn, Math.min(mx, v));
+const numVal = id => { const v = parseFloat((el(id)||{}).value); return isFinite(v) ? v : 0; };
+const radioVal = name => { const r = document.querySelector(`input[name="${name}"]:checked`); return r ? r.value : ''; };
+
+function toggleCard(head) {
+  const body = head.nextElementSibling;
+  const toggle = head.querySelector('.card-toggle');
+  const collapsed = body.classList.toggle('collapsed');
+  toggle.classList.toggle('open', !collapsed);
+}
+
+/* ==========================================================
+   INPUT COLLECTION
+========================================================== */
+function getInputs() {
+  return {
+    // 基本
+    propertyName: (el('propertyName').value || '').trim(),
+    address:      (el('address').value || '').trim(),
+    station:      (el('station').value || '').trim(),
+    line:         (el('line').value || '').trim(),
+    propertyType: el('propertyType').value,
+    roomType:     el('roomType').value,
+    age:          numVal('age'),
+    units:        numVal('units'),
+    price:        numVal('price'),
+    grossYield:   numVal('grossYield'),
+    annualRent:   numVal('annualRent'),
+
+    // 交通
+    walkMin:      numVal('walkMin'),
+    accessMin:    numVal('accessMin'),
+    transfers:    numVal('transfers'),
+    stationPower: parseInt(radioVal('stationPower')) || 3,
+    multiLine:    radioVal('multiLine') === 'yes',
+    express:      radioVal('express') === 'yes',
+    busFeed:      radioVal('busFeed') === 'yes',
+
+    // 生活
+    superMin:     numVal('superMin'),
+    conveniMin:   numVal('conveniMin'),
+    drugMin:      numVal('drugMin'),
+    hospitalMin:  numVal('hospitalMin'),
+    parkMin:      numVal('parkMin'),
+    schoolMin:    numVal('schoolMin'),
+    studentDemand: radioVal('studentDemand') === 'yes',
+    employDemand:  radioVal('employDemand') === 'yes',
+    parking:       radioVal('parking') === 'yes',
+    slopey:        radioVal('slopey') === 'yes',
+
+    // リスク
+    floodRisk:    el('floodRisk').value,
+    landslide:    radioVal('landslide') === 'yes',
+    supplyRisk:   parseInt(radioVal('supplyRisk')) || 2,
+    securityRisk: parseInt(radioVal('securityRisk')) || 1,
+    vacancyRisk:  parseInt(radioVal('vacancyRisk')) || 2,
+  };
+}
+
+/* ==========================================================
+   VALIDATION
+========================================================== */
+function validateInputs(inp) {
+  const errors = [];
+  if (!inp.propertyType) errors.push('物件タイプを選択してください');
+  if (!inp.roomType)     errors.push('部屋タイプを選択してください');
+  if (inp.walkMin <= 0)  errors.push('駅徒歩分数を入力してください');
+  if (inp.accessMin <= 0)errors.push('主要駅アクセス時間を入力してください');
+  if (inp.grossYield <= 0 && inp.annualRent <= 0)
+                         errors.push('表面利回りまたは想定年収を入力してください');
+  return errors;
+}
+
+/* ==========================================================
+   SCORE FUNCTIONS
+   各スコア関数は 0〜100 を返す。
+   引数は getInputs() の返り値 (inp)。
+========================================================== */
+
+/** 1. 交通アクセス: 主要駅所要時間 + 乗換 + 複数路線・急行ボーナス */
+function scoreTransport(inp) {
+  let base;
+  const m = inp.accessMin;
+  if      (m <= 15) base = 100;
+  else if (m <= 25) base = 85;
+  else if (m <= 35) base = 70;
+  else if (m <= 45) base = 55;
+  else if (m <= 60) base = 40;
+  else              base = 25;
+
+  // 乗換回数ペナルティ
+  const transferPenalty = [0, 5, 12, 20][Math.min(inp.transfers, 3)];
+  // ボーナス
+  const bonus = (inp.multiLine ? 5 : 0) + (inp.express ? 5 : 0);
+
+  return clamp(base - transferPenalty + bonus, 0, 100);
+}
+
+/** 2. 駅・沿線力: 1〜5 スケール + ボーナス */
+function scoreStationPower(inp) {
+  const base = [0, 20, 40, 60, 80, 100][clamp(inp.stationPower, 1, 5)];
+  const bonus = (inp.multiLine ? 8 : 0) + (inp.express ? 6 : 0);
+  return clamp(base + bonus, 0, 100);
+}
+
+/** 3. 駅徒歩適性: 物件タイプ別に閾値が変わる */
+function scoreWalkability(inp) {
+  const w = inp.walkMin;
+  const pt = inp.propertyType;
+  let score;
+
+  if (pt === 'single') {
+    if      (w <= 5)  score = 100;
+    else if (w <= 8)  score = 85;
+    else if (w <= 12) score = 70;
+    else if (w <= 15) score = 50;
+    else if (w <= 20) score = 30;
+    else              score = 10;
+  } else if (pt === 'dinks') {
+    if      (w <= 5)  score = 100;
+    else if (w <= 10) score = 85;
+    else if (w <= 15) score = 65;
+    else if (w <= 20) score = 45;
+    else              score = 25;
+  } else if (pt === 'family') {
+    if      (w <= 10) score = 100;
+    else if (w <= 15) score = 85;
+    else if (w <= 20) score = 65;
+    else if (w <= 25) score = 45;
+    else              score = 25;
+  } else if (pt === 'sharehouse') {
+    if      (w <= 8)  score = 100;
+    else if (w <= 12) score = 80;
+    else if (w <= 15) score = 65;
+    else if (w <= 20) score = 45;
+    else              score = 25;
+  } else if (pt === 'detached') {
+    if      (w <= 10) score = 100;
+    else if (w <= 15) score = 85;
+    else if (w <= 20) score = 70;
+    else if (w <= 30) score = 50;
+    else              score = 30;
+  } else { // mixed_apartment
+    if      (w <= 7)  score = 100;
+    else if (w <= 12) score = 85;
+    else if (w <= 15) score = 70;
+    else if (w <= 20) score = 52;
+    else if (w <= 25) score = 35;
+    else              score = 18;
+  }
+
+  // バス便 × 物件タイプ補正
+  if (inp.busFeed) {
+    if (pt === 'single' || pt === 'sharehouse') score -= 15;
+    else if (pt === 'family' || pt === 'detached') score += 5; // 緩和
+  }
+
+  // 戸建で駐車場あり → 駅距離重要度が下がる
+  if (pt === 'detached' && inp.parking) score += 10;
+
+  return clamp(score, 0, 100);
+}
+
+/** 4. 生活利便性: 施設ごとにスコア計算し、物件タイプ別に重み付け合算 */
+function scoreConvenience(inp) {
+  // 施設個別スコア
+  const superScore = _facilityScore(inp.superMin,    [5, 10, 15]);
+  const conveniScore= _facilityScore(inp.conveniMin, [3,  7, 12]);
+  const drugScore  = _facilityScore(inp.drugMin,     [7, 12, 20]);
+  const hospScore  = _facilityScore(inp.hospitalMin, [10,15, 25]);
+  const parkScore  = _facilityScore(inp.parkMin,     [5, 10, 20]);
+  const schoolScore= _facilityScore(inp.schoolMin,   [5, 10, 15]);
+
+  // 物件タイプ別の施設重み (合計100)
+  const facilWeights = {
+    single:         { super: 25, conveni: 30, drug: 20, hosp: 15, park: 5,  school: 5  },
+    dinks:          { super: 25, conveni: 22, drug: 20, hosp: 18, park: 8,  school: 7  },
+    family:         { super: 22, conveni: 13, drug: 15, hosp: 15, park: 17, school: 18 },
+    sharehouse:     { super: 25, conveni: 30, drug: 18, hosp: 12, park: 8,  school: 7  },
+    detached:       { super: 22, conveni: 13, drug: 15, hosp: 12, park: 18, school: 20 },
+    mixed_apartment:{ super: 23, conveni: 22, drug: 18, hosp: 15, park: 12, school: 10 },
+  };
+
+  const w = facilWeights[inp.propertyType] || facilWeights.mixed_apartment;
+  const raw = (
+    superScore  * w.super +
+    conveniScore* w.conveni +
+    drugScore   * w.drug +
+    hospScore   * w.hosp +
+    parkScore   * w.park +
+    schoolScore * w.school
+  ) / 100;
+
+  return clamp(raw, 0, 100);
+}
+
+function _facilityScore(min, [t1, t2, t3]) {
+  if (min <= t1)  return 100;
+  if (min <= t2)  return 75;
+  if (min <= t3)  return 50;
+  return 25;
+}
+
+/** 5. 住宅地適性: 坂道・治安・生活利便性・駐車場から合成 */
+function scoreResidentialFit(inp) {
+  let score = 70; // ベース
+
+  // 治安リスク ペナルティ
+  const secPenalty = [0, 0, -5, -12, -20, -28][clamp(inp.securityRisk, 1, 5)];
+  score += secPenalty;
+
+  // 坂道
+  if (inp.slopey) score -= 10;
+
+  // ファミリー・戸建で駐車場ボーナス
+  if ((inp.propertyType === 'family' || inp.propertyType === 'detached') && inp.parking) score += 12;
+
+  // 生活利便性が高いと住宅地適性も上がる（convenience scoreの寄与）
+  const convScore = scoreConvenience(inp);
+  score += (convScore - 60) * 0.2; // 60を基準に±補正
+
+  // バス便ペナルティ（単身・DINKSは強め）
+  if (inp.busFeed) {
+    if (inp.propertyType === 'single' || inp.propertyType === 'dinks') score -= 8;
+    else score -= 3;
+  }
+
+  return clamp(score, 0, 100);
+}
+
+/** 6. 需要源: 物件タイプ × 学生・雇用需要 × 施設 */
+function scoreDemandSource(inp) {
+  let score = 50; // ベース
+
+  const pt = inp.propertyType;
+
+  // 学生需要
+  if (inp.studentDemand) {
+    if (pt === 'single' || pt === 'sharehouse') score += 20;
+    else if (pt === 'dinks') score += 8;
+    else score += 5;
+  }
+
+  // 雇用需要
+  if (inp.employDemand) {
+    if (pt === 'single' || pt === 'sharehouse' || pt === 'dinks') score += 20;
+    else if (pt === 'mixed_apartment') score += 15;
+    else score += 8;
+  }
+
+  // ファミリー・戸建 → 学校・公園・スーパー近い
+  if (pt === 'family' || pt === 'detached') {
+    const schoolBonus = inp.schoolMin <= 10 ? 12 : inp.schoolMin <= 15 ? 6 : 0;
+    const parkBonus   = inp.parkMin   <= 10 ? 8  : inp.parkMin   <= 15 ? 4 : 0;
+    const superBonus  = inp.superMin  <= 8  ? 8  : inp.superMin  <= 12 ? 4 : 0;
+    score += schoolBonus + parkBonus + superBonus;
+  }
+
+  // 戸建で駐車場
+  if (pt === 'detached' && inp.parking) score += 10;
+
+  return clamp(score, 0, 100);
+}
+
+/** 7. 物件タイプ適合度: 物件タイプ × 部屋タイプの整合性 */
+function scorePropertyTypeFit(inp) {
+  const compat = ROOM_TYPE_COMPAT[inp.propertyType];
+  if (!compat) return 70;
+
+  const roomType = inp.roomType;
+  if (compat.ok.includes(roomType)) return 100;
+  if (compat.warn.includes(roomType)) return 30;
+  return 65; // 中間
+}
+
+/** 8. 価格・利回り妥当性: 表面利回りをベースに補正 */
+function scoreYieldFit(inp) {
+  const y = inp.grossYield;
+  let base;
+  if      (y < 3.5)  base = 20;
+  else if (y < 4.5)  base = 35;
+  else if (y < 5.5)  base = 50;
+  else if (y < 6.5)  base = 65;
+  else if (y < 7.5)  base = 80;
+  else if (y < 8.5)  base = 90;
+  else               base = 100;
+
+  // 補正
+  if (inp.floodRisk === 'high') base -= 15;
+  else if (inp.floodRisk === 'mid') base -= 8;
+
+  // 駅徒歩が厳しい場合
+  const walkS = scoreWalkability(inp);
+  if (walkS < 40) base -= 10;
+
+  if (inp.supplyRisk >= 4) base -= 10;
+  if (inp.vacancyRisk >= 4) base -= 10;
+  if (inp.age >= 40) base -= 10;
+  else if (inp.age >= 30) base -= 5;
+
+  return clamp(base, 0, 100);
+}
+
+/** 9. リスク減点: 最終スコアから引く点数を計算 */
+function calculateRiskPenalty(inp) {
+  let penalty = 0;
+
+  // ハザード
+  if      (inp.floodRisk === 'low')  penalty += 2;
+  else if (inp.floodRisk === 'mid')  penalty += 6;
+  else if (inp.floodRisk === 'high') penalty += 12;
+  if (inp.landslide) penalty += 12;
+
+  // 供給過多
+  if      (inp.supplyRisk === 4) penalty += 5;
+  else if (inp.supplyRisk === 5) penalty += 10;
+
+  // 治安
+  if      (inp.securityRisk === 4) penalty += 4;
+  else if (inp.securityRisk === 5) penalty += 8;
+
+  // 空室リスク
+  if      (inp.vacancyRisk === 4) penalty += 5;
+  else if (inp.vacancyRisk === 5) penalty += 10;
+
+  // 物件タイプ別追加ペナルティ
+  const pt = inp.propertyType;
+  if ((pt === 'single') && inp.walkMin > 20) penalty += 8;
+  if ((pt === 'sharehouse') && scoreConvenience(inp) < 45) penalty += 5;
+  if ((pt === 'family' || pt === 'detached') &&
+      (inp.superMin > 15 || inp.schoolMin > 15)) penalty += 5;
+
+  return penalty;
+}
+
+/* ==========================================================
+   TOTAL SCORE CALCULATION
+========================================================== */
+function calculateTotalScore(inp) {
+  const w = WEIGHTS[inp.propertyType] || WEIGHTS.mixed_apartment;
+
+  const partials = {
+    access:       scoreTransport(inp),
+    station:      scoreStationPower(inp),
+    walk:         scoreWalkability(inp),
+    convenience:  scoreConvenience(inp),
+    residential:  scoreResidentialFit(inp),
+    demand:       scoreDemandSource(inp),
+    typeFit:      scorePropertyTypeFit(inp),
+    yield:        scoreYieldFit(inp),
+  };
+
+  // 加重合計（重み合計 = 100 前提）
+  let weighted = 0;
+  Object.keys(partials).forEach(k => {
+    weighted += (partials[k] * (w[k] || 0)) / 100;
+  });
+
+  const riskPenalty = calculateRiskPenalty(inp);
+  const totalScore  = clamp(weighted - riskPenalty, 0, 100);
+
+  return { partials, weighted, riskPenalty, totalScore };
+}
+
+/* ==========================================================
+   RANK
+========================================================== */
+function getRank(score) {
+  for (const r of RANKS) {
+    if (score >= r.min) return r;
+  }
+  return RANKS[RANKS.length - 1];
+}
+
+/* ==========================================================
+   REQUIRED YIELD ESTIMATION
+========================================================== */
+function estimateRequiredYield(score, rankObj, inp) {
+  const base = YIELD_BASE[rankObj.rank] || 8.0;
+  let adj = 0;
+
+  const pt = inp.propertyType;
+  if ((pt === 'single' || pt === 'sharehouse') && inp.walkMin > 20) adj += 1.0;
+  else if ((pt === 'single' || pt === 'sharehouse') && inp.walkMin > 15) adj += 0.5;
+
+  if (inp.floodRisk === 'high') adj += 1.0;
+  else if (inp.floodRisk === 'mid') adj += 0.5;
+
+  if (inp.landslide) adj += 0.5;
+  if (inp.supplyRisk >= 5) adj += 0.5;
+  if (inp.age >= 40) adj += 0.5;
+
+  // ファミリー・戸建で好条件なら若干下げる
+  if ((pt === 'family' || pt === 'detached') && inp.parking &&
+      inp.superMin <= 10 && inp.schoolMin <= 10) adj -= 0.3;
+
+  const low  = (base + adj).toFixed(1);
+  const high = (base + adj + 0.8).toFixed(1);
+  return { low: parseFloat(low), high: parseFloat(high), adj };
+}
+
+/* ==========================================================
+   TARGET FIT EVALUATION
+   各ターゲットタイプとして計算して◎○△×を返す
+========================================================== */
+function evaluateTargetFit(inp) {
+  const targets = [
+    { key: 'single',         label: '単身社会人',   note: '駅徒歩・都心アクセスが最重要' },
+    { key: 'single_student', label: '学生',         note: '家賃水準・学生需要源が重要' },
+    { key: 'dinks',          label: 'DINKS',         note: '駅距離と街の雰囲気のバランス' },
+    { key: 'family',         label: 'ファミリー',   note: '住環境・学校・公園・駐車場' },
+    { key: 'sharehouse',     label: 'シェアハウス', note: 'アクセス・若年層需要・安さ' },
+    { key: 'detached',       label: '戸建賃貸',     note: '広さ・住環境・駐車場需要' },
+    { key: 'corporate',      label: '法人社宅',     note: '都心アクセス・設備充実度' },
+  ];
+
+  return targets.map(t => {
+    const score = _calcTargetScore(t.key, inp);
+    const grade = score >= 82 ? '◎' : score >= 68 ? '○' : score >= 52 ? '△' : '×';
+    const cls   = score >= 82 ? 'tg-s' : score >= 68 ? 'tg-a' : score >= 52 ? 'tg-b' : score >= 38 ? 'tg-c' : 'tg-d';
+    return { ...t, score, grade, cls };
+  });
+}
+
+function _calcTargetScore(targetKey, inp) {
+  // targetKeyが direct property typeのものは直接計算
+  const typeKey = targetKey === 'single_student' ? 'single'
+                : targetKey === 'corporate'       ? 'dinks'
+                : targetKey;
+  const w = WEIGHTS[typeKey] || WEIGHTS.mixed_apartment;
+
+  const p = {
+    access:      scoreTransport(inp),
+    station:     scoreStationPower(inp),
+    walk:        _walkScoreForType(inp, typeKey),
+    convenience: scoreConvenience(inp),
+    residential: scoreResidentialFit(inp),
+    demand:      scoreDemandSource(inp),
+    typeFit:     70,
+    yield:       scoreYieldFit(inp),
+  };
+
+  // 学生向け補正
+  if (targetKey === 'single_student') {
+    p.demand += inp.studentDemand ? 20 : -10;
+  }
+  // 法人社宅補正（立地重視）
+  if (targetKey === 'corporate') {
+    p.access = Math.min(100, p.access * 1.2);
+  }
+
+  let weighted = Object.keys(p).reduce((s, k) => s + p[k] * (w[k] || 0) / 100, 0);
+  const penalty = calculateRiskPenalty(inp);
+  return clamp(weighted - penalty * 0.7, 0, 100);
+}
+
+function _walkScoreForType(inp, typeKey) {
+  const orig = inp.propertyType;
+  const fakeInp = { ...inp, propertyType: typeKey };
+  return scoreWalkability(fakeInp);
+}
+
+/* ==========================================================
+   STRENGTH / WEAKNESS TAGS
+========================================================== */
+function generateStrengthTags(inp, scores) {
+  const tags = [];
+  const add = t => tags.push(t);
+
+  if (scores.access >= 75)      add('アクセス良好');
+  if (scores.station >= 75)     add('沿線力が強い');
+  if (scores.walk >= 80)        add('駅近で強い');
+  if (scores.convenience >= 75) add('生活利便性◎');
+  if (scores.residential >= 75) add('住宅地適性高い');
+  if (scores.demand >= 75)      add('需要源が明確');
+  if (inp.multiLine)            add('複数路線');
+  if (inp.express)              add('急行停車');
+  if (inp.parking && (inp.propertyType === 'family' || inp.propertyType === 'detached')) add('駐車場あり');
+  if (inp.studentDemand)        add('学生需要源あり');
+  if (inp.employDemand)         add('雇用需要源あり');
+  if (inp.grossYield >= 8.0)    add('高利回り');
+  if (inp.superMin <= 5)        add('スーパー徒歩5分以内');
+  if (scores.typeFit >= 90)     add('タイプ適合◎');
+
+  return tags;
+}
+
+function generateWeaknessTags(inp, scores) {
+  const tags = [];
+  const add = t => tags.push(t);
+
+  if (scores.access < 50)        add('アクセスが遠い');
+  if (scores.walk < 45)          add('駅徒歩が弱点');
+  if (scores.convenience < 50)   add('生活利便性に難');
+  if (scores.residential < 45)   add('住宅地適性低め');
+  if (scores.demand < 45)        add('需要源が曖昧');
+  if (inp.floodRisk === 'high')   add('洪水リスク高');
+  if (inp.floodRisk === 'mid')    add('浸水リスク中');
+  if (inp.landslide)              add('土砂災害リスク');
+  if (inp.supplyRisk >= 4)        add('供給過多リスク高');
+  if (inp.vacancyRisk >= 4)       add('空室リスク高め');
+  if (inp.securityRisk >= 4)      add('治安懸念');
+  if (inp.slopey)                 add('坂道・高低差あり');
+  if (inp.busFeed && inp.propertyType === 'single') add('単身バス便で弱い');
+  if (inp.age >= 40)              add('築古40年超');
+  if (scores.typeFit < 50)        add('タイプ不整合');
+
+  return tags;
+}
+
+/* ==========================================================
+   COMMENTS GENERATION
+========================================================== */
+function generateComments(inp, scores, totalScore, rankObj, reqYield) {
+  const typeName = WEIGHTS[inp.propertyType]?.name || inp.propertyType;
+  const lines = [];
+
+  // 1. 全体評価
+  if (totalScore >= 80) {
+    lines.push(`「${typeName}」として立地・物件タイプの噛み合いはかなり良好です。利回りが市場目線を大きく下回らなければ、前向きに精査できます。`);
+  } else if (totalScore >= 70) {
+    lines.push(`「${typeName}」として総合的には検討可能です。弱い項目を賃料水準・価格交渉・運営改善で補えるかが重要です。`);
+  } else if (totalScore >= 60) {
+    lines.push(`「${typeName}」として条件付きの案件です。立地そのものより、価格・利回り・賃料上振れ余地で補正が必要です。`);
+  } else if (totalScore >= 50) {
+    lines.push(`「${typeName}」としてかなり慎重に見るべき案件です。空室・出口・賃料下落のどれかにリスクがある可能性があります。`);
+  } else {
+    lines.push(`「${typeName}」として現状の立地・価格条件は厳しいと判断されます。相当の価格割引または運営上の強みがないと難しいです。`);
+  }
+
+  // 2. 駅距離コメント
+  const w = inp.walkMin;
+  const pt = inp.propertyType;
+  if (pt === 'single' || pt === 'sharehouse') {
+    if (w > 20) lines.push(`駅徒歩${w}分は単身・シェアハウス系では明確な弱点です。家賃の安さ・需要源・周辺環境で補えるか必ず確認してください。`);
+    else if (w > 15) lines.push(`駅徒歩${w}分はやや重め。似た間取り・賃料帯の競合との比較が重要です。`);
+    else if (w <= 8) lines.push(`駅徒歩${w}分は単身需要層に刺さる好条件です。空室リスクが低くなりやすい。`);
+  } else if (pt === 'family' || pt === 'detached') {
+    if (w <= 15) lines.push(`ファミリー・戸建賃貸として駅徒歩${w}分は十分許容範囲です。`);
+    else if (w <= 25) lines.push(`駅徒歩${w}分はファミリー・戸建向けとして条件付き許容。駐車場・スーパー・学校距離が重要な補完要因です。`);
+    else lines.push(`駅徒歩${w}分超は戸建・ファミリーでも要注意。バス便・駐車場・生活施設を必ず確認してください。`);
+  }
+
+  // 3. 生活利便性コメント
+  const convScore = scores.convenience;
+  if (convScore >= 75) lines.push('周辺施設の充実度は高く、生活利便性が入居者の評価ポイントになります。');
+  else if (convScore < 50) lines.push('生活施設へのアクセスがやや弱いです。スーパー・コンビニ距離は入居者の長期定着に影響します。');
+
+  // 4. 需要源
+  if (inp.studentDemand && (pt === 'single' || pt === 'sharehouse')) {
+    lines.push('学生需要源があり、単身・シェアハウス系には有利な環境です。');
+  }
+  if (inp.employDemand) {
+    lines.push('雇用需要源（工場・オフィス・大型施設等）があり、安定的な入居者層が見込まれます。');
+  }
+
+  // 5. リスクコメント
+  if (inp.floodRisk === 'high') lines.push('⚠️ 洪水浸水リスクが高いです。保険料・出口価格・入居者への説明可能性を詳細確認してください。');
+  else if (inp.floodRisk === 'mid') lines.push('洪水浸水リスクが中程度あります。ハザードマップの確認と保険対応を検討してください。');
+  if (inp.landslide) lines.push('⚠️ 土砂災害リスクがあります。現地確認と行政調書を確認してください。');
+  if (inp.supplyRisk >= 4) lines.push('競合・供給過多リスクが高めです。周辺の築浅・同間取り・家賃帯との比較が必須です。');
+
+  // 6. 利回りコメント
+  const y = inp.grossYield;
+  if (y < reqYield.low) {
+    lines.push(`表面利回り${y.toFixed(1)}%は必要目線${reqYield.low}〜${reqYield.high}%を下回っています。価格交渉または賃料改善余地が欲しいところです。`);
+  } else if (y >= reqYield.high) {
+    lines.push(`表面利回り${y.toFixed(1)}%は必要目線を上回っており、立地リスクへの利回り補正は一応あります。`);
+  } else {
+    lines.push(`表面利回り${y.toFixed(1)}%は必要目線の範囲内です。立地条件が改善すれば前向きに検討できます。`);
+  }
+
+  // 7. 高利回りでも立地低評価の警告
+  if (y >= 8.5 && scores.totalScore !== undefined && totalScore < 55) {
+    lines.push('📌 高利回りですが立地スコアが低いため、リスク補償としての利回りである可能性があります。空室長期化・出口困難のリスクを十分に検討してください。');
+  }
+
+  return lines;
+}
+
+/** 次に確認すべき事項 */
+function generateNextSteps(inp, totalScore, rankObj) {
+  const steps = [];
+  const pt = inp.propertyType;
+
+  steps.push('周辺の同タイプ物件の実際の空室率・募集賃料・入居期間を確認する');
+
+  if (inp.floodRisk !== 'none') steps.push('ハザードマップの詳細確認と、保険料・出口価格への影響を試算する');
+  if (inp.supplyRisk >= 3) steps.push('近隣の新築・築浅物件の供給状況と空室状況を現地調査する');
+
+  if (pt === 'single' && inp.walkMin > 15) {
+    steps.push('駅徒歩が長い場合、想定賃料を市場相場より低く設定できるか確認する');
+  }
+  if (pt === 'family' || pt === 'detached') {
+    steps.push('スーパー・学校・病院への実際の動線と所要時間を現地確認する');
+    if (!inp.parking) steps.push('駐車場の設置可否・コストを確認する（ファミリー・戸建は要件になることが多い）');
+  }
+  if (pt === 'sharehouse') {
+    steps.push('共有部の管理方式と入居者ルールの実態を確認する');
+    steps.push('近隣シェアハウスとの差別化要素（設備・価格帯・ターゲット）を整理する');
+  }
+
+  if (inp.age >= 30) steps.push('大規模修繕の時期・費用・履歴を確認する');
+  if (inp.grossYield < 5.5) steps.push('利回りが低い場合、価格交渉余地または賃料上振れシナリオを具体的に試算する');
+
+  steps.push('実際のキャッシュフロー（融資条件・管理費・修繕積立）でのNOI・手残りを計算する');
+  steps.push('出口シナリオ（売却時の想定利回り・価格・買主属性）を事前に想定しておく');
+
+  return steps;
+}
+
+/* ==========================================================
+   MAIN EVALUATE FUNCTION
+========================================================== */
+function runEval() {
+  // 利回り自動計算（年収と価格から）
+  const price = numVal('price');
+  const annualRent = numVal('annualRent');
+  if (price > 0 && annualRent > 0) {
+    const calcYield = (annualRent / price * 100).toFixed(2);
+    el('grossYield').value = calcYield;
+  }
+
+  const inp = getInputs();
+
+  // バリデーション
+  const errors = validateInputs(inp);
+  const errDiv = el('validationError');
+  if (errors.length) {
+    errDiv.innerHTML = errors.map(e => `<div class="notice notice-warn">⚠️ ${e}</div>`).join('');
+    errDiv.classList.remove('hidden');
+    return;
+  }
+  errDiv.classList.add('hidden');
+
+  // スコア計算
+  const { partials, weighted, riskPenalty, totalScore } = calculateTotalScore(inp);
+  const rankObj   = getRank(totalScore);
+  const reqYield  = estimateRequiredYield(totalScore, rankObj, inp);
+  const targets   = evaluateTargetFit(inp);
+  const strengths = generateStrengthTags(inp, partials);
+  const weaknesses= generateWeaknessTags(inp, partials);
+  const comments  = generateComments(inp, partials, totalScore, rankObj, reqYield);
+  const nextSteps = generateNextSteps(inp, totalScore, rankObj);
+
+  // 結果をまとめたオブジェクト
+  const result = {
+    inp, partials, weighted, riskPenalty, totalScore,
+    rankObj, reqYield, targets, strengths, weaknesses, comments, nextSteps
+  };
+
+  renderResults(result);
+  saveToLocalStorage(inp);
+
+  // スクロール
+  el('resultSection').style.display = '';
+  setTimeout(() => el('resultSection').scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+}
+
+/* ==========================================================
+   RENDER RESULTS
+========================================================== */
+function renderResults(r) {
+  const { inp, partials, riskPenalty, totalScore, rankObj, reqYield } = r;
+  const w = WEIGHTS[inp.propertyType];
+
+  // Hero section
+  el('gradeLetter').textContent  = rankObj.rank;
+  el('gradeScore').textContent   = `${Math.round(totalScore)}/100`;
+  el('gradeBadge').style.background = `linear-gradient(135deg, ${rankObj.color}, ${rankObj.badge})`;
+  el('resultHero').style.background = `linear-gradient(135deg, ${rankObj.badge} 0%, #1a1a2e 100%)`;
+
+  const typeName = w?.name || inp.propertyType;
+  const stationLabel = inp.station ? `${inp.station}駅` : '最寄駅';
+  el('resultHeadline').textContent = `${rankObj.rank}評価：${typeName}としての立地は「${_rankWord(totalScore)}」`;
+  el('resultSubline').textContent  = `${inp.line ? inp.line + ' ' : ''}${stationLabel} 徒歩${inp.walkMin}分 / 主要駅${inp.accessMin}分`;
+
+  const yieldOk = inp.grossYield >= reqYield.low;
+  el('currentYieldDisplay').textContent = `${inp.grossYield.toFixed(1)}%`;
+  el('currentYieldDisplay').className = `value ${yieldOk ? 'yield-ok' : 'yield-ng'}`;
+  el('requiredYieldDisplay').textContent = `${reqYield.low}〜${reqYield.high}%`;
+  el('requiredYieldDisplay').className = 'value';
+  el('yieldJudge').textContent = yieldOk
+    ? `✓ 利回り補正あり（+${(inp.grossYield - reqYield.low).toFixed(1)}%）`
+    : `△ 利回り不足（${(inp.grossYield - reqYield.low).toFixed(1)}%）`;
+
+  // Weight summary
+  el('weightSummary').textContent = `評価重み（${typeName}）: アクセス${w.access}/ 駅力${w.station}/ 徒歩${w.walk}/ 利便${w.convenience}/ 住宅地${w.residential}/ 需要${w.demand}/ 適合${w.typeFit}/ 利回り${w.yield}`;
+
+  // Score table
+  const scoreLabels = {
+    access:      ['交通アクセス',    w.access],
+    station:     ['駅・沿線力',      w.station],
+    walk:        ['駅徒歩適性',      w.walk],
+    convenience: ['生活利便性',      w.convenience],
+    residential: ['住宅地適性',      w.residential],
+    demand:      ['需要源の強さ',    w.demand],
+    typeFit:     ['物件タイプ適合度', w.typeFit],
+    yield:       ['価格・利回り妥当性', w.yield],
+  };
+
+  const tbody = el('scoreTableBody');
+  tbody.innerHTML = '';
+  Object.entries(partials).forEach(([k, score]) => {
+    const [label, weight] = scoreLabels[k] || [k, 0];
+    const contrib = (score * weight / 100).toFixed(1);
+    const barClass = score >= 75 ? 'high' : score >= 55 ? 'mid' : score >= 40 ? 'low' : 'bad';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><div class="score-name">${label}</div><div class="score-weight">重み ${weight}%</div></td>
+      <td class="score-pts">${Math.round(score)}</td>
+      <td class="score-bar-cell">
+        <div class="bar-track"><div class="bar-fill ${barClass}" style="width:${score}%"></div></div>
+      </td>
+      <td class="contrib-pt">${contrib}pt</td>
+    `;
+    tbody.appendChild(tr);
+  });
+  // Risk penalty row
+  const penTr = document.createElement('tr');
+  penTr.className = 'penalty-row';
+  penTr.innerHTML = `
+    <td><div class="score-name">リスク減点</div><div class="score-weight">ハザード・供給・治安・空室</div></td>
+    <td class="score-pts" style="color:var(--red)">-${Math.round(riskPenalty)}</td>
+    <td class="score-bar-cell"></td>
+    <td class="contrib-pt"></td>
+  `;
+  tbody.appendChild(penTr);
+  // Total row
+  const totTr = document.createElement('tr');
+  totTr.innerHTML = `
+    <td><div class="score-name" style="font-size:15px;font-weight:900">総合スコア</div></td>
+    <td class="score-pts" style="font-size:16px;font-weight:900;color:${rankObj.color}">${Math.round(totalScore)}</td>
+    <td class="score-bar-cell">
+      <div class="bar-track"><div class="bar-fill" style="width:${totalScore}%;background:${rankObj.color}"></div></div>
+    </td>
+    <td class="contrib-pt" style="font-weight:700">${rankObj.rank}</td>
+  `;
+  tbody.appendChild(totTr);
+
+  // Target table
+  const targetTbody = el('targetTable').querySelector('tbody');
+  targetTbody.innerHTML = '';
+  const mainTypeKey = inp.propertyType;
+  r.targets.forEach(t => {
+    const isMain = t.key === mainTypeKey || (t.key === 'single_student' && mainTypeKey === 'single');
+    const tr = document.createElement('tr');
+    if (isMain) tr.className = 'target-main';
+    tr.innerHTML = `
+      <td>${t.label}${isMain ? ' <strong>★</strong>' : ''}</td>
+      <td class="target-grade ${t.cls}">${t.grade}</td>
+      <td class="target-pts">${Math.round(t.score)}/100</td>
+      <td style="font-size:12px;color:var(--muted)">${t.note}</td>
+    `;
+    targetTbody.appendChild(tr);
+  });
+
+  // Strength tags
+  const strDiv = el('strengthTags');
+  strDiv.innerHTML = r.strengths.length
+    ? r.strengths.map(t => `<span class="tag tag-pos">✓ ${t}</span>`).join('')
+    : '<span style="color:var(--muted);font-size:13px">特筆すべき強みなし</span>';
+
+  // Weakness tags
+  const wkDiv = el('weaknessTags');
+  wkDiv.innerHTML = r.weaknesses.length
+    ? r.weaknesses.map(t => `<span class="tag tag-neg">⚠ ${t}</span>`).join('')
+    : '<span style="color:var(--muted);font-size:13px">特筆すべき弱みなし</span>';
+
+  // Comments
+  el('commentBox').innerHTML = r.comments.map(c => `<p>${_escapeHtml(c)}</p>`).join('');
+
+  // Next steps
+  el('nextStepsList').innerHTML = r.nextSteps.map(s => `<li>${_escapeHtml(s)}</li>`).join('');
+
+  // Copy text
+  buildCopyText(r);
+}
+
+function _rankWord(score) {
+  if (score >= 90) return 'かなり高い';
+  if (score >= 80) return '良好';
+  if (score >= 70) return '十分検討可能';
+  if (score >= 60) return '条件付きで検討可能';
+  if (score >= 50) return '慎重に検討';
+  if (score >= 40) return 'かなり厳しい';
+  return '見送り推奨';
+}
+
+/* ==========================================================
+   COPY TEXT
+========================================================== */
+function buildCopyText(r) {
+  const { inp, partials, riskPenalty, totalScore, rankObj, reqYield } = r;
+  const w = WEIGHTS[inp.propertyType];
+  const typeName = w?.name || inp.propertyType;
+
+  const scoreLines = Object.entries(partials).map(([k,v]) => {
+    const labels = {
+      access:'交通アクセス', station:'駅・沿線力', walk:'駅徒歩適性',
+      convenience:'生活利便性', residential:'住宅地適性', demand:'需要源',
+      typeFit:'タイプ適合度', yield:'価格・利回り妥当性'
+    };
+    return `  ${labels[k]}: ${Math.round(v)}/100 (重み ${w[k]}%)`;
+  }).join('\n');
+
+  const text = `【不動産立地 定量評価】
+物件名: ${inp.propertyName || '未入力'}
+住所: ${inp.address || '未入力'}
+沿線/駅: ${inp.line || '-'} / ${inp.station || '-'}駅
+物件タイプ: ${typeName}
+部屋タイプ: ${inp.roomType}
+駅徒歩: ${inp.walkMin}分
+主要駅アクセス: ${inp.accessMin}分 (乗換${inp.transfers}回)
+表面利回り: ${inp.grossYield.toFixed(1)}%
+築年数: ${inp.age}年
+
+▼ 総合評価
+  ランク: ${rankObj.rank} / スコア: ${Math.round(totalScore)}/100
+  判定: ${_rankWord(totalScore)}
+
+▼ スコア内訳
+${scoreLines}
+  リスク減点: -${Math.round(riskPenalty)}pt
+
+▼ 利回り目線
+  現在: ${inp.grossYield.toFixed(1)}%
+  必要目線: ${reqYield.low}〜${reqYield.high}%
+  判定: ${inp.grossYield >= reqYield.low ? '目線内' : '不足気味'}
+
+▼ コメント
+${r.comments.join('\n')}
+
+▼ 次の確認事項
+${r.nextSteps.map((s,i) => `${i+1}. ${s}`).join('\n')}
+
+---
+不動産立地 定量評価ツール v2`;
+
+  el('copyTextArea').textContent = text;
+}
+
+async function copyResultText() {
+  const text = el('copyTextArea').textContent;
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    alert('評価結果をコピーしました！');
+  } catch (e) {
+    el('copyTextArea').style.display = '';
+    el('copyTextArea').select();
+  }
+}
+
+/* ==========================================================
+   LOCAL STORAGE
+========================================================== */
+function saveToLocalStorage(inp) {
+  try {
+    localStorage.setItem('locEvalToolV2', JSON.stringify(inp));
+  } catch(e) {}
+}
+
+function loadFromLocalStorage() {
+  try {
+    const data = JSON.parse(localStorage.getItem('locEvalToolV2'));
+    if (!data) return;
+    _restoreInputs(data);
+  } catch(e) {}
+}
+
+function _restoreInputs(data) {
+  const setText = (id, v) => { if (el(id) && v !== undefined) el(id).value = v; };
+  const setRadio = (name, v) => {
+    const r = document.querySelector(`input[name="${name}"][value="${v}"]`);
+    if (r) r.checked = true;
+  };
+
+  setText('propertyName', data.propertyName);
+  setText('address', data.address);
+  setText('station', data.station);
+  setText('line', data.line);
+  setText('age', data.age);
+  setText('units', data.units);
+  setText('price', data.price);
+  setText('grossYield', data.grossYield);
+  setText('annualRent', data.annualRent);
+  setText('walkMin', data.walkMin);
+  setText('accessMin', data.accessMin);
+  setText('transfers', data.transfers);
+  setText('superMin', data.superMin);
+  setText('conveniMin', data.conveniMin);
+  setText('drugMin', data.drugMin);
+  setText('hospitalMin', data.hospitalMin);
+  setText('parkMin', data.parkMin);
+  setText('schoolMin', data.schoolMin);
+
+  if (el('propertyType') && data.propertyType) el('propertyType').value = data.propertyType;
+  if (el('roomType') && data.roomType) el('roomType').value = data.roomType;
+  if (el('floodRisk') && data.floodRisk) el('floodRisk').value = data.floodRisk;
+
+  setRadio('stationPower', data.stationPower);
+  setRadio('multiLine',    data.multiLine ? 'yes' : 'no');
+  setRadio('express',      data.express   ? 'yes' : 'no');
+  setRadio('busFeed',      data.busFeed   ? 'yes' : 'no');
+  setRadio('studentDemand',data.studentDemand ? 'yes' : 'no');
+  setRadio('employDemand', data.employDemand  ? 'yes' : 'no');
+  setRadio('parking',      data.parking  ? 'yes' : 'no');
+  setRadio('slopey',       data.slopey   ? 'yes' : 'no');
+  setRadio('landslide',    data.landslide? 'yes' : 'no');
+  setRadio('supplyRisk',   data.supplyRisk);
+  setRadio('securityRisk', data.securityRisk);
+  setRadio('vacancyRisk',  data.vacancyRisk);
+}
+
+/* ==========================================================
+   RESET
+========================================================== */
+function resetForm() {
+  if (!confirm('入力内容をリセットしますか？')) return;
+  localStorage.removeItem('locEvalToolV2');
+  location.reload();
+}
+
+/* ==========================================================
+   SAMPLE INPUTS
+========================================================== */
+function applySample(sampleId) {
+  const samples = {
+    // サンプル1: 単身向け駅近
+    single: {
+      propertyName: '単身向けサンプル（野方 1K）',
+      address: '東京都中野区野方',
+      station: '野方', line: '西武新宿線',
+      propertyType: 'single', roomType: '1K',
+      age: 22, units: 10, price: 3800, grossYield: 6.3, annualRent: 240,
+      walkMin: 6, accessMin: 22, transfers: 1,
+      stationPower: 4, multiLine: false, express: false, busFeed: false,
+      superMin: 5, conveniMin: 2, drugMin: 7, hospitalMin: 8, parkMin: 6, schoolMin: 10,
+      studentDemand: true, employDemand: true, parking: false, slopey: false,
+      floodRisk: 'low', landslide: false, supplyRisk: 2, securityRisk: 2, vacancyRisk: 2,
+    },
+    // サンプル2: ファミリー徒歩15分
+    family: {
+      propertyName: 'ファミリー向けサンプル（宮崎台 2LDK）',
+      address: '神奈川県川崎市宮前区',
+      station: '宮崎台', line: '東急田園都市線',
+      propertyType: 'family', roomType: '2LDK',
+      age: 18, units: 6, price: 5500, grossYield: 7.0, annualRent: 385,
+      walkMin: 15, accessMin: 35, transfers: 1,
+      stationPower: 3, multiLine: false, express: false, busFeed: false,
+      superMin: 6, conveniMin: 5, drugMin: 8, hospitalMin: 10, parkMin: 5, schoolMin: 8,
+      studentDemand: false, employDemand: false, parking: true, slopey: false,
+      floodRisk: 'none', landslide: false, supplyRisk: 2, securityRisk: 1, vacancyRisk: 2,
+    },
+    // サンプル3: 高利回りリスクあり
+    risky: {
+      propertyName: '高利回りリスクあり（郊外混合）',
+      address: '埼玉県某市',
+      station: '某駅', line: '某線',
+      propertyType: 'mixed_apartment', roomType: 'mixed',
+      age: 35, units: 12, price: 3200, grossYield: 9.2, annualRent: 295,
+      walkMin: 22, accessMin: 50, transfers: 2,
+      stationPower: 2, multiLine: false, express: false, busFeed: false,
+      superMin: 15, conveniMin: 8, drugMin: 20, hospitalMin: 18, parkMin: 12, schoolMin: 12,
+      studentDemand: false, employDemand: false, parking: true, slopey: true,
+      floodRisk: 'mid', landslide: false, supplyRisk: 4, securityRisk: 3, vacancyRisk: 4,
+    }
+  };
+
+  const s = samples[sampleId];
+  if (!s) return;
+  _restoreInputs(s);
+  onPropertyTypeChange();
+  checkRoomTypeConsistency();
+  setTimeout(() => runEval(), 100);
+}
+
+/* ==========================================================
+   FORM EVENT HANDLERS
+========================================================== */
+function onPropertyTypeChange() {
+  checkRoomTypeConsistency();
+}
+
+function checkRoomTypeConsistency() {
+  const pt = el('propertyType').value;
+  const rt = el('roomType').value;
+  const compat = ROOM_TYPE_COMPAT[pt];
+  const warnDiv = el('roomTypeWarn');
+  if (!compat) { warnDiv.classList.add('hidden'); return; }
+
+  if (compat.warn.includes(rt)) {
+    const msgs = {
+      single:      '単身向けに対して部屋タイプが広すぎる可能性があります。評価は可能ですが、ターゲット適合度が下がります。',
+      dinks:       'DINKS向けに対して部屋タイプが合っていない可能性があります。',
+      family:      'ファミリー向けに対して部屋タイプが狭すぎる可能性があります。',
+      sharehouse:  'シェアハウスの場合は「シェアハウス個室」または「混合」を推奨します。',
+      detached:    '戸建賃貸に対して部屋タイプが合っていない可能性があります。',
+      mixed_apartment: '',
+    };
+    warnDiv.textContent = msgs[pt] || 'タイプと部屋タイプの整合を確認してください。';
+    warnDiv.classList.remove('hidden');
+  } else {
+    warnDiv.classList.add('hidden');
+  }
+}
+
+/* ==========================================================
+   UTILITY
+========================================================== */
+function _escapeHtml(str) {
+  return String(str).replace(/[&<>"]/g, s =>
+    ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[s]));
+}
+
+/* ==========================================================
+   INIT
+========================================================== */
+(function init() {
+  loadFromLocalStorage();
+  checkRoomTypeConsistency();
+  // 自動計算：利回り
+  el('annualRent').addEventListener('input', () => {
+    const p = numVal('price');
+    const r = numVal('annualRent');
+    if (p > 0 && r > 0) el('grossYield').value = (r / p * 100).toFixed(2);
+  });
+  el('price').addEventListener('input', () => {
+    const p = numVal('price');
+    const r = numVal('annualRent');
+    if (p > 0 && r > 0) el('grossYield').value = (r / p * 100).toFixed(2);
+  });
+})();
+</script>
+
+</body>
+</html>
