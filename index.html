@@ -1293,7 +1293,7 @@ async function autoFetchFromAddress() {
 
 function showApiStatus(msg, type) {
   const div = el('apiStatus');
-  div.style.display = '';
+  div.style.display = 'block';
   div.className = 'notice notice-' + (type || 'info');
   div.style.whiteSpace = 'pre-wrap';
   div.textContent = msg;
@@ -2069,7 +2069,7 @@ function runEval() {
   saveToLocalStorage(inp);
 
   // スクロール
-  el('resultSection').style.display = '';
+  el('resultSection').style.display = 'block';
   setTimeout(() => el('resultSection').scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
 }
 
@@ -2263,8 +2263,15 @@ async function copyResultText() {
     await navigator.clipboard.writeText(text);
     alert('評価結果をコピーしました！');
   } catch (e) {
-    el('copyTextArea').style.display = '';
-    el('copyTextArea').select();
+    // クリップボードAPI失敗時はテキストエリアを選択状態にしてユーザーに手動コピーさせる
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    alert('評価結果をコピーしました！');
   }
 }
 
